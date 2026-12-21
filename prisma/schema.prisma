@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model GmailAccount {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  accessToken  String?
+  refreshToken String?
+  expiresAt    DateTime?
+  lastSyncAt   DateTime?
+  isConnected  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Client {
+  id              String         @id @default(cuid())
+  name            String
+  company         String
+  email           String         @unique
+  domain          String
+  avatarColor     String         @default("#6366f1")
+  hourlyRate      Float          @default(65)
+  currency        String         @default("USD")
+  retainerMonthly Float?
+  sowSummary      String
+  brandTone       String         @default("Professional and concise")
+  healthScore     Int            @default(85)
+  sentiment       String         @default("positive") // positive | neutral | at_risk | urgent
+  status          String         @default("active") // active | paused | archived
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  emails          EmailMessage[]
+  tasks           Task[]
+  invoices        Invoice[]
+  contracts       ContractDocument[]
+}
+
+model ContractDocument {
+  id                   String   @id @default(cuid())
+  clientId             String
+  client               Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  fileName             String
+  mimeType             String
+  fileSize             Int
+  rawText              String
+  sowSummary           String
+  includedDeliverables String   @default("[]") // JSON string[]
+  excludedItems        String   @default("[]") // JSON string[]
+  revisionLimit        String?
+  paymentTerms         String?
+  redFlags             String   @default("[]") // JSON {clause, risk, advice}[]
+  usedLiveAI           Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model EmailMessage {
+  id                   String    @id @default(cuid())
+  gmailId              String?   @unique
+  threadId             String?
+  clientId             String
+  client               Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  senderName           String
+  senderEmail          String
+  subject              String
+  snippet              String
+  body                 String
+  receivedAt           DateTime  @default(now())
+  isRead               Boolean   @default(false)
+  isWaitingOnClient    Boolean   @default(false)
+  aiSummary            String?
+  aiPriority           String    @default("normal") // urgent | high | normal | low
+  aiSentiment          String    @default("neutral") // frustrated | urgent | neutral | positive
+  isScopeCreep         Boolean   @default(false)
+  scopeCreepReason     String?
+  suggestedQuoteAmount Float?
+  suggestedReply       String?
+  gmailDraftId         String?
+  isSimulated          Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  tasks                Task[]
+}
+
+model Task {
+  id             String        @id @default(cuid())
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  emailId        String?
+  email          EmailMessage? @relation(fields: [emailId], references: [id], onDelete: SetNull)
+  title          String
+  description    String?
+  dueDate        DateTime?
+  priority       String        @default("medium") // urgent | high | medium | low
+  status         String        @default("todo") // todo | in_progress | waiting_client | done
+  estimatedHours Float?
+  isOutOfScope   Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Invoice {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  invoiceNumber String    @unique
+  amount        Float
+  currency      String    @default("USD")
+  status        String    @default("sent") // draft | sent | overdue | paid
+  dueDate       DateTime
+  paidAt        DateTime?
+  description   String
+  lastChasedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
