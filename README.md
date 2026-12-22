@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ClientPilot — AI Gmail Command Center for Multi-Client Freelancers
 
-## Getting Started
+**ClientPilot** turns a chaotic multi-client Gmail inbox into an automated Freelancer Operating System powered by **Gemini 4 Hydrogen** (`@google/genai`), **Gmail API OAuth**, **Next.js (App Router)**, **Tailwind CSS v4**, and **Prisma + SQLite**.
 
-First, run the development server:
+## Core Features
+- **AI Morning Command Center**: Prioritizes urgent/frustrated client emails, flags scope creep with suggested add-on quotes, tracks overdue invoices, and warns of weekly workload overload.
+- **Smart Inbox & 1-Click Gmail Drafter**: Auto-summarizes client threads, extracts actionable tasks with deadlines, and drafts tone-matched replies (*Standard* or *Polite Scope Pushback + Quote*) saved directly to **Gmail Drafts**.
+- **SOW Contract Vault & AI Red-Flag Scanner**: Upload real `.pdf`, `.docx`, `.txt`, or `.md` client contracts to extract in-scope deliverables, explicit exclusions, revision limits, payment terms, and predatory contract red flags (Net-60, unlimited revisions, IP traps) with counter-negotiation advice.
+- **AI Inbox Copilot**: Slide-over Chief-of-Staff chat with live visibility across every client, email, SOW contract, task, and invoice.
+- **Profitability & "Real Hourly Rate" Truth Engine**: Ranks clients (A/B/C tier) by true effective hourly rate after inbox overhead and scope drag, with 1-click **+20% Rate-Increase Email** drafting.
+- **Live Incoming Email Simulator & Demo Mode**: Works out of the box with a realistic 5-client Tuesday morning scenario — zero external setup required to test or demo.
 
+## Quick Start (Local)
 ```bash
+npm install
+npx prisma db push
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+Open **http://localhost:3000**.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Connecting Live Gemini AI & Real Gmail OAuth
+Copy `.env.example` to `.env` and add your credentials:
+```env
+DATABASE_URL="file:./dev.db"
+GEMINI_API_KEY="your-google-ai-studio-key"
+GOOGLE_CLIENT_ID="your-oauth-client-id.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="your-oauth-client-secret"
+GOOGLE_REDIRECT_URI="http://localhost:3000/api/gmail/callback"
+```
+Restart `npm run dev` and click **Connect Gmail** in the sidebar.

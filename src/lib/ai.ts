@@ -515,3 +515,173 @@ function fallbackAnalyzeContract(
     usedLiveAI: false,
   };
 }
+
+export interface WorkspaceSnapshot {
+  clients: Array<{
+    name: string;
+    company: string;
+    email: string;
+    hourlyRate: number;
+    retainerMonthly: number | null;
+    healthScore: number;
+    sentiment: string;
+    sowSummary: string;
+    contractsCount: number;
+  }>;
+  emails: Array<{
+    company: string;
+    senderName: string;
+    subject: string;
+    aiSummary: string | null;
+    aiPriority: string;
+    aiSentiment: string;
+    isScopeCreep: boolean;
+    suggestedQuoteAmount: number | null;
+    isWaitingOnClient: boolean;
+    isRead: boolean;
+  }>;
+  tasks: Array<{
+    company: string;
+    title: string;
+    status: string;
+    priority: string;
+    dueDate: string | null;
+    estimatedHours: number | null;
+    isOutOfScope: boolean;
+  }>;
+  invoices: Array<{
+    company: string;
+    invoiceNumber: string;
+    amount: number;
+    status: string;
+    dueDate: string;
+  }>;
+}
+
+export async function askInboxCopilot(params: {
+  question: string;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+  snapshot: WorkspaceSnapshot;
+}): Promise<{ answer: string; usedLiveAI: boolean }> {
+  const ai = getGeminiClient();
+
+  if (ai) {
+    try {
+      const historyText = params.history
+        .slice(-6)
+        .map((m) => `${m.role === "user" ? "Freelancer" : "ClientPilot"}: ${m.content}`)
+        .join("\n");
+
+      const interaction = await ai.interactions.create({
+        model: MODEL_NAME,
+        input: `Live Freelancer Workspace Data (from Gmail & SQLite):
+${JSON.stringify(params.snapshot, null, 2)}
+
+${historyText ? `Recent Conversation:\n${historyText}\n` : ""}
+Freelancer's Question: ${params.question}`,
+        system_instruction:
+          "You are ClientPilot Copilot, an executive chief-of-staff for a multi-client freelancer. Answer concisely using ONLY the live workspace data provided. Cite exact client names, dollar amounts, invoice numbers, and deadlines. Use crisp bullet points.",
+      });
+
+      if (interaction.output_text?.trim()) {
+        return { answer: interaction.output_text.trim(), usedLiveAI: true };
+      }
+    } catch (err) {
+      console.error("[ClientPilot AI] Copilot chat failed, using data-grounded fallback:", err);
+    }
+  }
+
+  return {
+    answer: fallbackCopilotAnswer(params.question, params.snapshot),
+    usedLiveAI: false,
+  };
+}
+
+function fallbackCopilotAnswer(question: string, snap: WorkspaceSnapshot): string {
+  const q = question.toLowerCase();
+
+  // 1. Money / Invoices / Overdue
+  if (
+    q.includes("money") ||
+    q.includes("owed") ||
+    q.includes("invoice") ||
+    q.includes("overdue") ||
+    q.includes("paid") ||
+    q.includes("revenue") ||
+    q.includes("cash")
+  ) {
+    const overdue = snap.invoices.filter((i) => i.status === "overdue");
+    const sent = snap.invoices.filter((i) => i.status === "sent");
+    const paid = snap.invoices.filter((i) => i.status === "paid");
+    const overdueTotal = overdue.reduce((s, i) => s + i.amount, 0);
+    const pendingTotal = sent.reduce((s, i) => s + i.amount, 0);
+    const paidTotal = paid.reduce((s, i) => s + i.amount, 0);
+
+    const lines = [
+      `Here is your live cashflow snapshot across ${snap.invoices.length} invoices:`,
+      `• Overdue right now: $${overdueTotal.toLocaleString()} (${overdue.length} invoice${overdue.length === 1 ? "" : "s"})`,
+      ...overdue.map(
+        (i) => `  → ${i.company} (${i.invoiceNumber}): $${i.amount.toLocaleString()} — chase this first!`
+      ),
+      `• Pending / Sent: $${pendingTotal.toLocaleString()} (${sent.map((i) => `${i.company} $${i.amount.toLocaleString()}`).join(", ") || "none"})`,
+      `• Collected this month: $${paidTotal.toLocaleString()}`,
+    ];
+    return lines.join("\n");
+  }
+
+  // 2. Scope Creep / SOW / Contracts
+  if (q.includes("scope") || q.includes("sow") || q.includes("contract") || q.includes("extra")) {
+    const creepEmails = snap.emails.filter((e) => e.isScopeCreep);
+    const protectedTotal = creepEmails.reduce((s, e) => s + (e.suggestedQuoteAmount || 0), 0);
+    if (creepEmails.length === 0) {
+      return "Good news — no active scope-creep requests are flagged in your inbox right now. Upload a client's SOW in Client Hubs to tighten automatic protection.";
+    }
+    return [
+      `I found ${creepEmails.length} out-of-scope request(s) worth +$${protectedTotal.toLocaleString()} in protected revenue:`,
+      ...creepEmails.map(
+        (e) =>
+          `• ${e.company} ("${e.subject}"): ${e.aiSummary || "Flagged outside SOW"}${
+            e.suggestedQuoteAmount ? ` — Suggested add-on quote: +$${e.suggestedQuoteAmount}` : ""
+          }`
+      ),
+      `Tip: Open Smart Inbox and click "Scope Pushback + Quote" to push a polite add-on quote straight to Gmail Drafts.`,
+    ].join("\n");
+  }
+
+  // 3. Waiting on client / ghosted
+  if (q.includes("waiting") || q.includes("ghost") || q.includes("follow up") || q.includes("check-in")) {
+    const waitingTasks = snap.tasks.filter((t) => t.status === "waiting_client");
+    const waitingEmails = snap.emails.filter((e) => e.isWaitingOnClient);
+    return [
+      `You are currently waiting on ${Math.max(waitingTasks.length, waitingEmails.length)} client response(s):`,
+      ...waitingEmails.map((e) => `• ${e.company} (${e.senderName}): "${e.subject}"`),
+      ...waitingTasks.map((t) => `• Task blocked: ${t.title} (${t.company})`),
+      `Suggestion: Send a short 2-line bump email asking for a quick Option A vs. Option B sign-off so you can close out the deliverable.`,
+    ].join("\n");
+  }
+
+  // 4. Priority / What to do first / Urgent / Today
+  const urgentEmails = snap.emails.filter(
+    (e) => e.aiPriority === "urgent" || e.aiSentiment === "frustrated"
+  );
+  const openTasks = snap.tasks.filter((t) => t.status !== "done");
+  const totalHours = openTasks.reduce((s, t) => s + (t.estimatedHours || 0), 0);
+  const lowestHealth = [...snap.clients].sort((a, b) => a.healthScore - b.healthScore)[0];
+
+  return [
+    `Here's your recommended priority order right now:`,
+    ...(urgentEmails.length
+      ? urgentEmails.map(
+          (e) =>
+            `1. [URGENT] Reply to ${e.company} (${e.senderName}) — "${e.subject}" (${e.aiSentiment} sentiment).`
+        )
+      : [`1. No critical escalations right now — focus on your highest-priority deliverables.`]),
+    `2. Open workload: ${openTasks.length} active tasks (~${Math.round(totalHours * 10) / 10} hrs) across ${snap.clients.length} clients.`,
+    lowestHealth
+      ? `3. Client to watch: ${lowestHealth.company} has the lowest health score (${lowestHealth.healthScore}%).`
+      : "",
+    `Ask me about "overdue invoices", "scope creep", or "waiting on clients" for a deeper breakdown!`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

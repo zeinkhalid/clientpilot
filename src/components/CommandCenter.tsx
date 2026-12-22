@@ -27,14 +27,18 @@ import {
   CheckCircle2,
   Circle,
   Loader2,
+  BarChart3,
+  MessageSquareText,
 } from "lucide-react";
 import type { DashboardData, EmailItem } from "@/types/dashboard";
 import { SimulateEmailModal } from "./SimulateEmailModal";
 import { SetupModal } from "./SetupModal";
 import { AddClientModal } from "./AddClientModal";
 import { ContractVaultPanel } from "./ContractVaultPanel";
+import { CopilotDrawer } from "./CopilotDrawer";
+import { ProfitabilityView } from "./ProfitabilityView";
 
-type TabId = "overview" | "inbox" | "clients" | "tasks" | "invoices";
+type TabId = "overview" | "inbox" | "clients" | "tasks" | "invoices" | "analytics";
 
 function formatRelativeTime(dateStr: string) {
   const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -92,6 +96,7 @@ export function CommandCenter() {
   const [showSimulate, setShowSimulate] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
+  const [showCopilot, setShowCopilot] = useState(false);
 
   // Interactive states
   const [draftText, setDraftText] = useState("");
@@ -348,6 +353,7 @@ export function CommandCenter() {
       icon: Receipt,
       badge: data.invoices.filter((i) => i.status === "overdue").length,
     },
+    { id: "analytics", label: "Profitability", icon: BarChart3 },
   ];
 
   return (
@@ -514,6 +520,13 @@ export function CommandCenter() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setShowCopilot(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+            >
+              <MessageSquareText className="h-3.5 w-3.5" />
+              Ask AI Copilot
+            </button>
             <button
               onClick={() => setShowSimulate(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:brightness-110"
@@ -1446,10 +1459,15 @@ export function CommandCenter() {
               </div>
             </div>
           )}
+          {/* ================= PROFITABILITY TAB ================= */}
+          {activeTab === "analytics" && (
+            <ProfitabilityView data={data} onToast={showToast} />
+          )}
         </main>
       </div>
 
       {/* Modals */}
+      {showCopilot && <CopilotDrawer onClose={() => setShowCopilot(false)} />}
       {showSimulate && (
         <SimulateEmailModal
           clients={data.clients}
