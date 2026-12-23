@@ -29,11 +29,14 @@ import {
   Loader2,
   BarChart3,
   MessageSquareText,
+  ExternalLink,
 } from "lucide-react";
 import type { DashboardData, EmailItem } from "@/types/dashboard";
 import { SimulateEmailModal } from "./SimulateEmailModal";
 import { SetupModal } from "./SetupModal";
 import { AddClientModal } from "./AddClientModal";
+import { AddTaskModal } from "./AddTaskModal";
+import { AddInvoiceModal } from "./AddInvoiceModal";
 import { ContractVaultPanel } from "./ContractVaultPanel";
 import { CopilotDrawer } from "./CopilotDrawer";
 import { ProfitabilityView } from "./ProfitabilityView";
@@ -96,6 +99,8 @@ export function CommandCenter() {
   const [showSimulate, setShowSimulate] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
+  const [showAddTask, setShowAddTask] = useState(false);
+  const [showAddInvoice, setShowAddInvoice] = useState(false);
   const [showCopilot, setShowCopilot] = useState(false);
 
   // Interactive states
@@ -1074,7 +1079,27 @@ export function CommandCenter() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/portal/${activeClient.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Open Client Portal
+                  </a>
+                  <button
+                    onClick={() => {
+                      const url = `${window.location.origin}/portal/${activeClient.id}`;
+                      navigator.clipboard.writeText(url);
+                      showToast(`Copied shareable portal link for ${activeClient.company}!`);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Link
+                  </button>
                   <button
                     onClick={() => handleGenerateWeeklyUpdate(activeClient.id)}
                     disabled={weeklyLoading}
@@ -1251,26 +1276,35 @@ export function CommandCenter() {
                     Auto-extracted from Gmail threads across all active clients.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { id: "all", label: "All" },
-                    { id: "todo", label: "To Do" },
-                    { id: "in_progress", label: "In Progress" },
-                    { id: "waiting_client", label: "Waiting on Client" },
-                    { id: "done", label: "Done" },
-                  ].map((f) => (
-                    <button
-                      key={f.id}
-                      onClick={() => setTaskFilter(f.id)}
-                      className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
-                        taskFilter === f.id
-                          ? "bg-indigo-600 text-white"
-                          : "border border-slate-800 bg-[#10131c] text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: "all", label: "All" },
+                      { id: "todo", label: "To Do" },
+                      { id: "in_progress", label: "In Progress" },
+                      { id: "waiting_client", label: "Waiting on Client" },
+                      { id: "done", label: "Done" },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setTaskFilter(f.id)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                          taskFilter === f.id
+                            ? "bg-indigo-600 text-white"
+                            : "border border-slate-800 bg-[#10131c] text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => setShowAddTask(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Task
+                  </button>
                 </div>
               </div>
 
@@ -1363,11 +1397,20 @@ export function CommandCenter() {
           {/* ================= INVOICES TAB ================= */}
           {activeTab === "invoices" && (
             <div className="mx-auto max-w-5xl space-y-5">
-              <div>
-                <h2 className="text-xl font-bold text-white">Invoices & Payment Chaser</h2>
-                <p className="text-xs text-slate-400">
-                  Track every client invoice and send polite, AI-drafted Gmail reminders in one click.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-white">Invoices &amp; Payment Chaser</h2>
+                  <p className="text-xs text-slate-400">
+                    Track every client invoice and send polite, AI-drafted Gmail reminders in one click.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowAddInvoice(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New Invoice
+                </button>
               </div>
 
               {invoiceChaseDraft && (
@@ -1496,6 +1539,29 @@ export function CommandCenter() {
           onCreated={async () => {
             await fetchDashboard();
             showToast("New Client Hub created!");
+          }}
+        />
+      )}
+
+      {showAddTask && (
+        <AddTaskModal
+          clients={data.clients}
+          defaultClientId={activeTab === "clients" ? activeClient?.id : undefined}
+          onClose={() => setShowAddTask(false)}
+          onCreated={async () => {
+            await fetchDashboard();
+            showToast("New deliverable task added!");
+          }}
+        />
+      )}
+
+      {showAddInvoice && (
+        <AddInvoiceModal
+          clients={data.clients}
+          onClose={() => setShowAddInvoice(false)}
+          onCreated={async () => {
+            await fetchDashboard();
+            showToast("New invoice created & synced to client portal!");
           }}
         />
       )}
