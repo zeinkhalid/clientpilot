@@ -36,6 +36,7 @@ yarn-error.log*
 
 # local SQLite database
 /prisma/dev.db*
+/prisma/template.db*
 
 # vercel
 .vercel
